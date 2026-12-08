@@ -1,4 +1,3 @@
-
 name: Build APK Kasir Yopa
 
 on:
@@ -12,59 +11,44 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Ambil kode aplikasi
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Siapkan Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Pasang kebutuhan Buildozer
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip \
-            python3-pip \
             autoconf libtool pkg-config \
             zlib1g-dev libncurses5-dev \
             libncursesw5-dev cmake \
-            libffi-dev libssl-dev
+            libffi-dev libssl-dev \
+            build-essential
 
-      - name: Pasang Buildozer
+      - name: Install Buildozer
         run: |
-          python3 -m pip install --user --upgrade pip
-          python3 -m pip install --user buildozer cython==0.29.36
+          python -m pip install --upgrade pip
+          python -m pip install buildozer cython==0.29.36
 
-      - name: Siapkan Android SDK
+      - name: Build Android APK
+        id: build_apk
+        continue-on-error: true
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          buildozer android debug || true
-
-          SDK="$HOME/.buildozer/android/platform/android-sdk"
-          SDKMANAGER="$(find "$SDK" -type f -name sdkmanager | head -n 1)"
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager tidak ditemukan"
-            exit 1
-          fi
-
-          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses
-          "$SDKMANAGER" --sdk_root="$SDK" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-          test -x "$SDK/build-tools/35.0.0/aidl"
-
-      - name: Bangun APK Android
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
           set -o pipefail
-          buildozer android debug 2>&1 | tee build.log
+          buildozer -v android debug 2>&1 | tee build.log
 
-      - name: Simpan log error
+      - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -72,10 +56,14 @@ jobs:
           path: build.log
           if-no-files-found: warn
 
-      - name: Simpan hasil APK
-        if: success()
+      - name: Upload APK
+        if: steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: Kasir-Yopa-APK
           path: bin/*.apk
           if-no-files-found: error
+
+      - name: Check build result
+        if: steps.build_apk.outcome != 'success'
+        run: exit 1
