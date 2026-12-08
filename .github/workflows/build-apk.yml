@@ -1,3 +1,4 @@
+
 name: Build APK Kasir Yopa
 
 on:
@@ -60,12 +61,21 @@ jobs:
       - name: Bangun APK Android
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          buildozer android debug
+          set -o pipefail
+          buildozer android debug 2>&1 | tee build.log
+
+      - name: Simpan log error
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Log-Build-Kasir-Yopa
+          path: build.log
+          if-no-files-found: warn
 
       - name: Simpan hasil APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Kasir-Yopa-APK
           path: bin/*.apk
           if-no-files-found: error
-          
